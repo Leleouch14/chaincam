@@ -11,3 +11,7 @@ device.pub
 anchor.state
 anchors.log
 cron.log
+
+# Extra folders / test artifacts
+smt2/
+sample.mp4

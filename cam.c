@@ -10,6 +10,80 @@ typedef struct __attribute((packed)) {
     uint8_t hash[32];
 } Framerecord;
 
+// Helper to compute RFC 6962 leaf hash: SHA256(0x00 || hash)
+void compute_leaf_hash(const uint8_t *input_hash, uint8_t *out_leaf_hash) {
+    SHA256_CTX ctx;
+    sha256_init(&ctx);
+    uint8_t prefix = 0x00; //this tells ki ye ek leaf hai
+    sha256_update(&ctx, &prefix, 1);
+    sha256_update(&ctx, (uint8_t *)input_hash, 32);
+    sha256_final(&ctx, out_leaf_hash);
+}
+
+// Helper to compute RFC 6962 internal node hash: SHA256(0x01 || left || right)
+void compute_internal_hash(const uint8_t *left, const uint8_t *right, uint8_t *out_parent) {
+    SHA256_CTX ctx;
+    sha256_init(&ctx);
+    uint8_t prefix = 0x01;
+    sha256_update(&ctx, &prefix, 1);
+    sha256_update(&ctx, (uint8_t *)left, 32);
+    sha256_update(&ctx, (uint8_t *)right, 32);
+    sha256_final(&ctx, out_parent);
+}
+
+// Build Merkle 
+void build_merkle_root(uint8_t *hashes[], size_t count, uint8_t *out_root) {
+    if (count == 0) {
+        memset(out_root, 0, 32);
+        return;
+    }
+    if (count == 1) {
+        compute_leaf_hash(hashes[0], out_root);
+        return;
+    }
+    // Allocate current level leaves
+    size_t current_count = count;
+    uint8_t **current_level = malloc(current_count * sizeof(uint8_t *));
+    for (size_t i = 0; i < count; i++) {
+        current_level[i] = malloc(32);
+        compute_leaf_hash(hashes[i], current_level[i]);
+    }
+
+    while (current_count > 1) {
+        size_t next_count = (current_count + 1) / 2;
+        uint8_t **next_level = malloc(next_count * sizeof(uint8_t *));
+
+        for (size_t i = 0; i < current_count; i += 2) {
+            next_level[i / 2] = malloc(32);
+            if (i + 1 < current_count) {
+                compute_internal_hash(current_level[i], current_level[i + 1], next_level[i / 2]);
+            } else {
+                // Odd node out: duplicate the last node
+                compute_internal_hash(current_level[i], current_level[i], next_level[i / 2]);
+            }
+        }
+
+        // Free current level
+        for (size_t i = 0; i < current_count; i++) {
+            free(current_level[i]);
+        }
+        free(current_level);
+
+        current_level = next_level;
+        current_count = next_count;
+    }
+    memcpy(out_root, current_level[0], 32);
+    free(current_level[0]);
+    free(current_level);
+}
+
+void print_hex(const uint8_t *buf, size_t len) {
+    for (size_t i = 0; i < len; i++) {
+        printf("%02x", buf[i]);
+    }
+    printf("\n");
+}
+
 
 int main(int argc, char *argv[]) {
     if(argc < 2){
