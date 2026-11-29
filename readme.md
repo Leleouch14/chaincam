@@ -1,3 +1,35 @@
+# Usage
+run gcc -O2 cam.c lib/sha256.c -o cam
+run gcc -O2 verify.c lib/sha256.c -o verify
+run ./cam 
+    it will record a vid via your cam(on mac at least)
+    to sotp use cltr+c and it might stop in between a frame but its fine ignore it
+
+run ./verify records.bin footage.mjpeg
+    it will check the hashes for the recroded frames and lyk if theres been some messup
+
+run corrupt.py for a single byte difference
+run test.py to change random bytes in a loop 
+
+verify it agian with ./verify
+
+you will find the offset when the bytes got changed and chain broke
+
+run ffmpeg -i footage.mjpeg -c:v libx264 clean.mp4
+this iwll turn the mjpeg file into a proper mp4 file thus givin us an ability to run the file in slow mode
+and see the corrupted bytes
+
+
+
+
+
+
+
+
+
+
+
+
 hi i am testing this from another machine to check if ssh is working.
 
 
@@ -30,4 +62,6 @@ hi i am testing this from another machine to check if ssh is working.
     now we r using public-domain single-file implementations of sha256 hash
     hash formula 
     $$\text{hash}i = \text{SHA256}(\text{hash}{i-1} \parallel \text{BE64}(\text{frame\_id}) \parallel \text{BE64}(\text{timestamp\_ns}) \parallel \text{frame\_bytes})$$
+
+
 
