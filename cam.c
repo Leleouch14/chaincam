@@ -94,7 +94,8 @@ int main(int argc, char *argv[]) {
 
     //we writin the cmd 
     char cmd[512];
-    snprintf(cmd, sizeof(cmd), "ffmpeg -f avfoundation -framerate 30 -video_size 1280x720 -i \"default\" -c:v mjpeg -pix_fmt yuv420p -q:v 5 -f mjpeg -");    FILE *pipe = popen(cmd, "r");
+    snprintf(cmd, sizeof(cmd), "ffmpeg -f avfoundation -framerate 30 -video_size 1280x720 -i \"default\" -c:v mjpeg -pix_fmt yuv420p -q:v 5 -f mjpeg -");
+    FILE *pipe = popen(cmd, "r");
     FILE *footage = fopen("footage.mjpeg", "wb");
     FILE *records = fopen("records.bin", "wb");
     
