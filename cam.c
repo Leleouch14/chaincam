@@ -94,6 +94,7 @@ int main(int argc, char *argv[]) {
 
     //we writin the cmd 
     char cmd[512];
+    //here we pipe our genuine webcame of mac to be the one providing frames!!!!
     snprintf(cmd, sizeof(cmd), "ffmpeg -f avfoundation -framerate 30 -video_size 1280x720 -i \"default\" -c:v mjpeg -pix_fmt yuv420p -q:v 5 -f mjpeg -");
     FILE *pipe = popen(cmd, "r");
     FILE *footage = fopen("footage.mjpeg", "wb");
@@ -167,3 +168,19 @@ int main(int argc, char *argv[]) {
     printf("Total frames detected: %lu\n", frame_count);
     return 0;
 }
+
+
+
+
+// #include <time.h>
+
+// char footage_filename[256];
+// char records_filename[256];
+
+// time_t now = time(NULL);
+// snprintf(footage_filename, sizeof(footage_filename), "footage_%ld.mjpeg", now);
+// snprintf(records_filename, sizeof(records_filename), "records_%ld.bin", now);
+
+// FILE *footage = fopen(footage_filename, "wb");
+// FILE *records = fopen(records_filename, "wb");
+
