@@ -1,15 +1,14 @@
 # Binaries & Build Artifacts
 cam
+verify
 *.o
 *.dSYM/
 
-# Blackbox Data Artifacts
+# Blackbox Data & Video Artifacts
 footage.mjpeg
-records.bin
-device.key
-device.pub
-anchor.state
-anchors.log
-cron.log
+*.bin
+*.mp4
 
-
+# Test and experimental directories
+smt/
+smt2/
