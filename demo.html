@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>chaincam verifier</title>
+<style>
+:root{--bg:#0b0d10;--p:#12161c;--l:#232a33;--t:#d7dde5;--d:#7d8896;--g:#2bd576;--r:#ff3b4e;--a:#ffb020}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:14px/1.4 ui-monospace,Menlo,Consolas,monospace}
+header{display:flex;align-items:center;gap:16px;padding:10px 18px;border-bottom:1px solid var(--l)}
+header b{font-size:18px;letter-spacing:1px}
+#size{margin-left:auto;color:var(--d)}
+#size span{color:var(--g)}
+#banner{margin:14px 18px;padding:14px 18px;border-radius:8px;font-size:22px;font-weight:700;background:var(--p);border:2px solid var(--l);transition:all .3s}
+#banner small{display:block;font-size:14px;font-weight:400;color:var(--d);margin-top:2px}
+#banner.ok{border-color:var(--g);color:var(--g);background:#0e2418}
+#banner.bad{border-color:var(--r);color:var(--r);background:#2a0e12;animation:pulse 1s 3}
+@keyframes pulse{50%{box-shadow:0 0 30px var(--r)}}
+main{display:grid;grid-template-columns:1fr 330px;gap:14px;padding:0 18px}
+.pn{background:var(--p);border:1px solid var(--l);border-radius:8px;padding:12px}
+#vid{width:100%;max-height:56vh;object-fit:contain;aspect-ratio:16/9;background:#000;border-radius:6px;display:block}
+#ctl{display:flex;gap:10px;align-items:center;margin:8px 0}
+button{background:#1c232c;color:var(--t);border:1px solid #33404d;border-radius:6px;padding:8px 12px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--t)}
+button:disabled{opacity:.4;cursor:default}
+button.big{width:100%;font-size:17px;font-weight:700;padding:12px;margin-bottom:8px}
+#bv{background:#0f3a24;border-color:var(--g);color:var(--g)}
+.atk{border-color:#5a2a30;color:#ffb3ba}
+#tl{width:100%;height:46px;display:block;cursor:pointer;border-radius:4px}
+#strip{display:flex;align-items:center;margin-top:12px;overflow:hidden;height:92px}
+.c{flex:0 0 auto;width:86px;padding:6px;border:2px solid #333;border-radius:6px;font-size:11px;cursor:pointer;background:#0d1115}
+.c.ok{border-color:var(--g)}.c.bad{border-color:var(--r);background:#2a0e12}.c.cur{outline:2px solid #fff}
+.c i{display:flex;height:8px;margin:4px 0}.c i u{flex:1}
+.k{flex:0 0 auto;width:18px;height:4px;background:#333}
+.k.ok{background:var(--g)}
+.k.cut{width:60px;height:auto;background:none;color:var(--r);font-size:11px;text-align:center;font-weight:700}
+h3{margin:0 0 8px;font-size:13px;color:var(--d);text-transform:uppercase;letter-spacing:1px}
+#fp{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border-radius:6px;overflow:hidden;margin:8px 0}
+.hx{word-break:break-all;font-size:12px;color:var(--d)}
+.hx em{color:var(--r);font-style:normal;font-weight:700}
+input{background:#0d1115;color:var(--t);border:1px solid #33404d;border-radius:6px;padding:6px;font:inherit;width:110px}
+#info{margin-top:10px;font-size:12px}
+#drop{position:fixed;inset:0;background:rgba(11,13,16,.96);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-size:20px;z-index:9}
+#drop div{border:2px dashed #445;border-radius:14px;padding:50px 70px;text-align:center}
+#drop.hide{display:none}
+.side{display:flex;flex-direction:column;gap:14px}
+.note{color:var(--d);font-size:12px;margin:4px 0 0}
+</style>
+</head>
+<body>
+<div id="drop"><div>Drop <b>footage.mjpeg</b> + <b>records.bin</b> here<br><br><input type="file" id="fi" multiple style="width:auto"><p class="note">Nothing is uploaded. Everything runs in this page, offline.</p></div></div>
+<header><b>chaincam</b><span style="color:var(--d)">// tamper-evident footage verifier</span><div id="size">this page: <span>13.4 KB</span> · 0 libraries · works offline</div></header>
+<div id="banner">Loaded. Not verified yet.<small>Press VERIFY to recompute the hash of every frame.</small></div>
+<main>
+ <div class="pn">
+  <canvas id="vid" width="1280" height="720"></canvas>
+  <div id="ctl"><button id="bp">▶ Play</button><span id="pos"></span></div>
+  <canvas id="tl" height="46"></canvas>
+  <div id="strip"></div>
+  <div id="info"></div>
+ </div>
+ <div class="side">
+  <div class="pn">
+   <button class="big" id="bv">✔ VERIFY</button>
+   <h3>Attacks</h3>
+   <button class="big atk" id="bc">✂ Cut 1 second at playhead</button>
+   <button class="big atk" id="bf">☠ Forge: cut + rebuild every hash</button>
+   <div style="display:flex;gap:8px"><button id="br" style="flex:1">↺ Original</button><button id="bd" style="flex:1">⬇ Save files</button></div>
+  </div>
+  <div class="pn">
+   <h3>Witness checkpoint</h3>
+   frame # <input id="cp" type="number" min="0">
+   <div id="fp"></div>
+   <div class="hx" id="fph"></div>
+   <p class="note">Compare with the photo taken of the camera's terminal during recording.</p>
+  </div>
+ </div>
+</main>
+<script>
+// same 16 colours as cam.c, one per hex digit
+const RGB=[[230,25,75],[60,180,75],[255,225,25],[0,130,200],[245,130,48],[145,30,180],[70,240,240],[240,50,230],[210,245,60],[250,190,212],[0,128,128],[220,190,255],[170,110,40],[255,250,200],[128,0,0],[255,255,255]];
+const col=n=>`rgb(${RGB[n]})`, FPS=30, REC=44, $=id=>document.getElementById(id);
+const hex=h=>[...h].map(b=>b.toString(16).padStart(2,'0')).join('');
+const nib=(h,d)=>d%2?h[d>>1]&15:h[d>>1]>>4;
+let file, orig=[], E=[], cur=0, playing=false, busy=false, verified=false, problems=[];
+
+// ---------- loading ----------
+async function load(files){
+  let f=[...files], ft=f.find(x=>/mjpe?g$/i.test(x.name)), rt=f.find(x=>/\.bin$/i.test(x.name));
+  if(!ft||!rt) return alert('Need footage.mjpeg and records.bin');
+  file=ft;
+  const dv=new DataView(await rt.arrayBuffer()); orig=[]; let off=0;
+  for(let i=0;i+REC<=dv.byteLength;i+=REC){
+    const len=dv.getUint32(i+8,true);
+    if(off+len>file.size) break; // unfinished last frame (camera was stopped mid-frame)
+    orig.push({id:Number(dv.getBigUint64(i,true)),len,off,hash:new Uint8Array(dv.buffer,i+12,32).slice(),st:0});
+    off+=len;
+  }
+  $('drop').classList.add('hide');
+  const last=orig.length?orig[orig.length-1].id:0;
+  $('cp').value=Math.max(0,Math.floor((last+1)/300)*300-1);
+  restore();
+}
+const restore=()=>{E=orig.map(e=>({...e,st:0}));cur=0;reset();show(0)};
+function reset(){verified=false;problems=[];E.forEach(e=>{e.st=0;e.calc=null;e.gap=0});
+  banner('','Not verified yet.','Press VERIFY to recompute the hash of every frame.');draw();fp()}
+
+// ---------- reading frames in big chunks (files can be GBs) ----------
+async function* frames(list){
+  let cs=-1,ce=-1,buf;
+  for(const e of list){
+    if(e.off<cs||e.off+e.len>ce){cs=e.off;ce=Math.min(file.size,cs+Math.max(64<<20,e.len));buf=new Uint8Array(await file.slice(cs,ce).arrayBuffer())}
+    yield buf.subarray(e.off-cs,e.off-cs+e.len);
+  }
+}
+// hash_i = SHA256(hash_{i-1} || frame_id (8 bytes LE) || frame bytes)  -- same as cam.c
+async function link(prev,id,bytes){
+  const b=new Uint8Array(40+bytes.length);b.set(prev);new DataView(b.buffer).setBigUint64(32,BigInt(id),true);b.set(bytes,40);
+  return new Uint8Array(await crypto.subtle.digest('SHA-256',b));
+}
+const tick=()=>new Promise(r=>requestAnimationFrame(r));
+
+// ---------- verify: every frame checked against the stored previous hash ----------
+async function verify(){
+  if(busy)return; busy=true; reset(); lock(1);
+  const per=Math.max(1,Math.ceil(E.length/90)); let i=0; problems=[];
+  for await(const bytes of frames(E)){
+    const e=E[i], p=E[i-1], prev=p?p.hash:new Uint8Array(32);
+    e.calc=await link(prev,e.id,bytes);
+    const gap=e.id-(p?p.id+1:0);
+    e.gap=gap>0?gap:0;
+    e.st=hex(e.calc)===hex(e.hash)&&!e.gap?1:2;
+    if(e.gap) problems.push(`${e.gap} frames missing after #${p?p.id:'start'} (≈ ${ts(p?p.id:0)})`);
+    else if(e.st==2) problems.push(`frame #${e.id} altered (≈ ${ts(e.id)})`);
+    if(++i%per==0){banner('','Verifying…',`${i.toLocaleString()} / ${E.length.toLocaleString()} frames`);draw();await tick()}
+  }
+  verified=true;busy=false;lock(0);draw();show(cur);
+  if(!problems.length) banner('ok',`✔ CHAIN INTACT · ${E.length.toLocaleString()} frames`,'Every frame recomputes to its stored hash and every link is unbroken.');
+  else {banner('bad',`✖ TAMPERING DETECTED · ${problems.length} problem${problems.length>1?'s':''}`,problems.slice(0,3).join(' · '));
+    const j=E.findIndex(e=>e.st==2);show(Math.max(0,j-1))}
+}
+
+// ---------- attacks ----------
+function cut(){ // naive attacker: delete 1 second of frames and their records
+  const n=Math.min(FPS,E.length-cur-1); if(n<1)return;
+  E.splice(cur,n); reset(); show(Math.max(0,cur-1));
+  banner('','✂ 1 second cut out.','The video now jumps. Press VERIFY.');
+}
+async function forge(){ // smart attacker: cut, then recompute the entire chain so it is self-consistent
+  if(busy)return; if(E.length===orig.length) cut();
+  busy=true; lock(1); let prev=new Uint8Array(32), i=0; const per=Math.max(1,Math.ceil(E.length/90));
+  for await(const bytes of frames(E)){
+    const e=E[i]; e.id=i; e.hash=await link(prev,i,bytes); prev=e.hash; e.st=0;
+    if(++i%per==0){banner('','☠ Forging…',`rebuilding hash ${i.toLocaleString()} / ${E.length.toLocaleString()}`);draw();await tick()}
+  }
+  busy=false; lock(0); reset(); show(cur);
+  banner('','☠ Chain rebuilt by the attacker.','Every hash recomputed, frame ids renumbered. Press VERIFY.');
+}
+function save(){
+  const r=new Uint8Array(E.length*REC), dv=new DataView(r.buffer);
+  E.forEach((e,i)=>{dv.setBigUint64(i*REC,BigInt(e.id),true);dv.setUint32(i*REC+8,e.len,true);r.set(e.hash,i*REC+12)});
+  dl(new Blob(E.map(e=>file.slice(e.off,e.off+e.len))),'footage.mjpeg');
+  setTimeout(()=>dl(new Blob([r]),'records.bin'),400);
+}
+function dl(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click()}
+
+// ---------- drawing ----------
+const ts=id=>{const s=id/FPS;return `${String(Math.floor(s/60)).padStart(2,'0')}:${(s%60).toFixed(1).padStart(4,'0')}`};
+function banner(c,t,s){const b=$('banner');b.className=c;b.innerHTML=`${t}<small>${s}</small>`}
+function lock(x){['bv','bc','bf','br','bd'].forEach(i=>$(i).disabled=!!x)}
+function draw(){
+  const c=$('tl'),W=c.width=c.clientWidth*devicePixelRatio,H=c.height=46*devicePixelRatio,g=c.getContext('2d'),n=E.length;
+  g.fillStyle='#1a2027';g.fillRect(0,0,W,H);
+  for(let x=0;x<W;x++){
+    const a=Math.floor(x*n/W),b=Math.max(a+1,Math.floor((x+1)*n/W));let s=0;
+    for(let i=a;i<b&&i<n;i++){s=Math.max(s,E[i].st);if(s==2)break}
+    g.fillStyle=['#39434f','#2bd576','#ff3b4e'][s];g.fillRect(x,6,1,H-12);
+  }
+  const cp=+$('cp').value, k=E.findIndex(e=>e.id==cp);
+  if(k>=0){g.fillStyle='#ffb020';g.fillRect(k*W/n-1,0,3*devicePixelRatio,H)}
+  E.forEach((e,i)=>{if(e.gap){g.fillStyle='#ff3b4e';g.fillRect(i*W/n-2,0,5*devicePixelRatio,H)}});
+  g.fillStyle='#fff';g.fillRect(cur*W/n,0,2*devicePixelRatio,H);
+  strip();
+}
+function strip(){
+  const s=$('strip'),half=4;let h='';
+  for(let i=Math.max(0,cur-half);i<=Math.min(E.length-1,cur+half);i++){
+    const e=E[i],cl=['','ok','bad'][e.st];
+    if(i>Math.max(0,cur-half)) h+=e.gap?`<div class="k cut">✕<br>−${e.gap}</div>`:`<div class="k ${e.st==2?'':cl}" style="${e.st==2?'background:var(--r)':''}"></div>`;
+    h+=`<div class="c ${cl} ${i==cur?'cur':''}" onclick="show(${i})">#${e.id}<i>${[...Array(8)].map((_,d)=>`<u style="background:${col(nib(e.hash,d))}"></u>`).join('')}</i>${hex(e.hash).slice(0,8)}…</div>`;
+  }
+  s.innerHTML=h;
+}
+function fp(){
+  const id=+$('cp').value,e=E.find(x=>x.id==id);
+  $('fp').innerHTML=e?[...Array(64)].map((_,d)=>`<div style="background:${col(nib(e.hash,d))}"></div>`).join(''):`<div style="grid-column:1/9;display:flex;align-items:center;justify-content:center;text-align:center;background:#2a0e12;color:var(--r);font-weight:700;padding:16px">✖ This footage has no frame #${id}.<br><br>The witness saw it.<br>Frames were removed.</div>`;
+  $('fph').textContent=e?hex(e.hash):'';
+  if(E.length) draw();
+}
+let shown=-1;
+async function show(i){
+  if(!E.length)return; cur=Math.max(0,Math.min(E.length-1,i)); const e=E[cur];
+  $('pos').textContent=`frame #${e.id} · ≈ ${ts(e.id)} · ${(e.len/1024).toFixed(1)} KB · ${cur+1}/${E.length}`;
+  let inf=`stored hash   ${hex(e.hash)}`;
+  if(e.calc){const a=hex(e.calc),b=hex(e.hash);inf+=`<br>recomputed    ${[...a].map((ch,j)=>ch==b[j]?ch:`<em>${ch}</em>`).join('')}`;
+    inf+=e.st==1?' <span style="color:var(--g)">✔ match</span>':` <span style="color:var(--r)">✖ ${e.gap?'link broken: '+e.gap+' frames missing before this one':'frame bytes changed'}</span>`}
+  $('info').innerHTML=`<div class="hx">${inf}</div>`;
+  draw();
+  if(shown===cur)return; shown=cur;
+  try{const bm=await createImageBitmap(file.slice(e.off,e.off+e.len,'image/jpeg'));{const v=$('vid');v.getContext('2d').drawImage(bm,0,0,v.width,v.height)}}catch(_){}
+}
+async function play(){
+  playing=!playing;$('bp').textContent=playing?'❚❚ Pause':'▶ Play';
+  while(playing&&cur<E.length-1){const t=performance.now();await show(cur+1);await new Promise(r=>setTimeout(r,Math.max(0,1000/FPS-(performance.now()-t))))}
+  if(playing)play();
+}
+
+// ---------- wiring ----------
+$('fi').onchange=e=>load(e.target.files);
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();load(e.dataTransfer.files)});
+$('bv').onclick=verify;$('bc').onclick=cut;$('bf').onclick=forge;$('br').onclick=restore;$('bd').onclick=save;$('bp').onclick=play;
+$('cp').oninput=fp;
+$('tl').onclick=e=>{const r=e.target.getBoundingClientRect();show(Math.floor((e.clientX-r.left)/r.width*E.length))};
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;
+  if(e.key==' '){e.preventDefault();play()} if(e.key=='ArrowRight')show(cur+(e.shiftKey?FPS:1)); if(e.key=='ArrowLeft')show(cur-(e.shiftKey?FPS:1))});
+addEventListener('resize',()=>E.length&&draw());
+</script>
+</body>
+</html>
