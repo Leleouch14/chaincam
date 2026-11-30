@@ -12,3 +12,5 @@ footage.mjpeg
 # Test and experimental directories
 smt/
 smt2/
+legacy/demo.html
+
